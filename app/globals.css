@@ -1,0 +1,14 @@
+:root{--bg:#0b1a2b;--card:#102338;--line:#1e3550;--tx:#e8eef5;--mut:#8aa0b8;--ok:#2fd0a2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.4rem;margin:0 0 4px}.mut{color:var(--mut);margin:0 0 20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.total{display:flex;justify-content:space-between;font-size:1.2rem;font-weight:600}
+label.card{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+label.card:last-of-type{border:0}.card small{margin-left:auto;color:var(--mut)}
+button{width:100%;padding:14px;border:0;border-radius:8px;background:var(--ok);color:#062018;font:600 1rem system-ui;cursor:pointer}
+button.sec{background:none;border:1px solid var(--line);color:var(--tx);margin-top:10px}
+button:disabled{opacity:.5}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.err{color:#ff8a8a}.good{color:var(--ok)}
+input[type=email]{width:100%;padding:12px;margin-bottom:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit}
+a.dl{display:block;text-align:center;padding:14px;border-radius:8px;background:var(--ok);color:#062018;font-weight:600;text-decoration:none}

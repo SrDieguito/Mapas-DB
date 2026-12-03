@@ -1,0 +1,9 @@
+node_modules
+.next
+.env*
+!.env.example
+*.tsbuildinfo
+data.db
+# Tus archivos de venta NO van a GitHub: se suben a Supabase con scripts/upload.mjs
+files/*
+!files/LEEME.txt
