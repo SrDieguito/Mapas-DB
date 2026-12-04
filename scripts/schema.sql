@@ -15,3 +15,11 @@ alter table users enable row level security;
 alter table products enable row level security;
 alter table invoices enable row level security;
 alter table hits enable row level security;
+
+-- Cuentas de cliente (inicio de sesión), separadas de los "users" de compras como invitado.
+create table if not exists accounts(
+  id serial primary key, email text unique not null, pass text not null, customer text, created_at timestamptz not null default now());
+alter table invoices add column if not exists customer text;
+alter table invoices add column if not exists account_id integer references accounts(id);
+alter table invoices add column if not exists created_at timestamptz not null default now();
+alter table accounts enable row level security;

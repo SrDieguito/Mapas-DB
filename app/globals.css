@@ -28,8 +28,10 @@ button,a.btn,a.dl{display:block;width:100%;padding:13px;border:0;background:#fff
 a.btn{display:inline-block;width:auto;padding:13px 24px}
 button.sec{background:none;border:1px solid #fff;color:#fff;margin-top:10px}
 button:disabled{opacity:.4;cursor:default}
-input[type=email],input[type=number]{width:100%;padding:12px;margin-bottom:10px;border:1px solid #525252;background:#000;color:#fff;font:inherit}
+input[type=email],input[type=number],input[type=password]{width:100%;padding:12px;margin-bottom:10px;border:1px solid #525252;background:#000;color:#fff;font:inherit}
 :focus-visible{outline:2px solid #fff;outline-offset:3px}
 .err{color:#ff8a8a}.good{color:var(--ok)}
 .foot{max-width:1080px;margin:64px auto 0;padding:24px 16px 40px;border-top:1px solid var(--line);color:var(--mut);font-size:.9rem}
 .foot div{display:flex;gap:20px;margin-bottom:8px}.foot a{color:#fff}.foot p{margin:0;max-width:60ch}
+.rows>div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rows small{margin-left:6px}.rows a{text-decoration:underline}
