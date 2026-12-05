@@ -39,6 +39,14 @@ details summary::-webkit-details-marker{display:none}details[open] summary{backg
 .invoice-row:hover{border-color:var(--accent)}
 .invoice-row span:last-child{text-align:right}
 .invoice-row .good{color:var(--ok)}.invoice-row .err{color:#ff9c91}.invoice-row .pending{color:var(--warm)}
+.wallet h2{margin:0 0 16px}
+.wallet h3{margin:0 0 4px}
+.wallet .buy{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.wallet-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.wallet-row label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.wallet-row small{display:block;color:var(--mut)}
+.wallet-row .sec{width:auto;margin:0;padding:6px 12px}
+.wallet-card-input{padding:14px 12px;border:1px solid #426653;background:var(--bg);border-radius:8px}
 .total{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:600}
 label.card{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 label.card:last-of-type{border:0}.card small{margin-left:auto;color:var(--mut)}

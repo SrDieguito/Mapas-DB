@@ -17,14 +17,19 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const id = body?.id
   const token = body?.token
+  const method = body?.method
+  const operation = body?.operation ?? (token ? 'confirm' : 'prepare')
   if (!Number.isInteger(id) || id <= 0 || id > 2147483647 ||
+      !['prepare', 'setup', 'confirm', 'remove'].includes(operation) ||
+      (operation === 'confirm' && !token && !method) || (operation === 'remove' && !method) ||
+      (method !== undefined && (typeof method !== 'string' || !/^pm_[a-zA-Z0-9]{1,120}$/.test(method))) ||
       (token !== undefined && (typeof token !== 'string' || !/^ctoken_[a-zA-Z0-9]{1,120}$/.test(token))))
     return NextResponse.json({ error: 'Solicitud de pago no válida.' }, { status: 400 })
 
   const [available] = await sql`
     select id from invoices where id = ${id} and user_id = ${user.id} and status = 'pending' and expires_at > now()`
   if (!available) return unavailable()
-  const action = token ? 'confirm' : 'pay'
+  const action = operation === 'prepare' ? 'pay' : operation
   if ((await limited(`${action}:inv:${id}`, 6, 3600)) || (await limited(`${action}:ip:${ipOf(request)}`, 20, 3600)))
     return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
 
@@ -58,7 +63,7 @@ export async function POST(request: Request) {
         customer = created.id
         await tx`update users set customer = ${customer} where id = ${user.id}`
       }
-      if (!token) return { intent: null, cents: Number(inv.cents), customer }
+      if (operation !== 'confirm') return { intent: null, cents: Number(inv.cents), customer }
 
       const intent = await stripe.paymentIntents.create({
         amount: inv.cents,
@@ -77,36 +82,42 @@ export async function POST(request: Request) {
     if (intent?.status === 'canceled') return unavailable()
     if (intent?.status === 'requires_action') return NextResponse.json({ actionSecret: intent.client_secret })
 
-    if (token && intent) {
+    if (operation === 'confirm' && intent) {
+      if (method) {
+        const card = await stripe.paymentMethods.retrieve(method)
+        if (card.customer !== customer || card.type !== 'card')
+          return NextResponse.json({ error: 'Selecciona una tarjeta de tu cuenta.' }, { status: 403 })
+      }
       const [active] = await sql`
         select id from invoices where id = ${id} and status = 'pending' and expires_at > clock_timestamp()`
       if (!active) return unavailable()
-      const confirmed = await stripe.paymentIntents.confirm(intent.id, { confirmation_token: token, use_stripe_sdk: true }, {
-        idempotencyKey: `confirm-${intent.id}-${token}`,
-      })
+      const confirmed = await stripe.paymentIntents.confirm(intent.id, {
+        ...(method ? { payment_method: method } : { confirmation_token: token }),
+        use_stripe_sdk: true,
+      }, token && !method ? { idempotencyKey: `confirm-${intent.id}-${token}` } : {})
       if (confirmed.status === 'requires_action') return NextResponse.json({ actionSecret: confirmed.client_secret })
       if (confirmed.status === 'succeeded' || confirmed.status === 'processing') return NextResponse.json({ pending: true })
       return NextResponse.json({ error: 'Stripe no pudo confirmar el pago. Revisa tu tarjeta e inténtalo de nuevo.' }, { status: 402 })
     }
 
-    try {
-      const session = await stripe.customerSessions.create({
+    if (operation === 'setup') {
+      const setup = await stripe.setupIntents.create({
         customer,
-        components: {
-          payment_element: {
-            enabled: true,
-            features: {
-              payment_method_save: 'enabled', payment_method_save_usage: 'on_session',
-              payment_method_redisplay: 'enabled', payment_method_remove: 'enabled',
-            },
-          },
-        },
+        usage: 'on_session',
+        payment_method_types: ['card'],
       })
-      return NextResponse.json({ cents, customerSecret: session.client_secret })
-    } catch (error) {
-      report('Stripe no habilitó tarjetas guardadas', id, error)
-      return NextResponse.json({ cents })
+      return NextResponse.json({ setupSecret: setup.client_secret })
     }
+    if (operation === 'remove') {
+      const card = await stripe.paymentMethods.retrieve(method)
+      if (card.customer !== customer || card.type !== 'card')
+        return NextResponse.json({ error: 'Selecciona una tarjeta de tu cuenta.' }, { status: 403 })
+      await stripe.paymentMethods.detach(method)
+    }
+    const cards = await stripe.paymentMethods.list({ customer, type: 'card', limit: 100 })
+    return NextResponse.json({ cents, cards: cards.data.flatMap(({ id, card }) => card
+      ? [{ id, brand: card.brand, last4: card.last4, month: card.exp_month, year: card.exp_year }]
+      : []) })
   } catch (error) {
     report('No se pudo preparar o confirmar el pago', id, error)
     const details = error as { code?: string; type?: string }

@@ -33,7 +33,7 @@ Gmail envía verificaciones de cuenta, códigos de recuperación, facturas y enl
 - En una base existente, ejecuta `scripts/schema.sql` en el editor SQL de Supabase antes de desplegar. El script se puede volver a ejecutar.
 - El cliente verifica su correo al crear la cuenta e inicia sesión con correo y contraseña. Los clientes que ya tenían facturas configuran su primera contraseña en **Crear cuenta** con el mismo correo.
 - En **Olvidé mi contraseña**, el cliente recibe un código de seis dígitos válido durante diez minutos y hasta cinco intentos de verificación. El cambio de contraseña cierra las sesiones anteriores.
-- Para pagar, el cliente inicia sesión con el correo de la factura. Stripe recoge los datos de facturación y ofrece guardar y administrar tarjetas durante el pago. Las tarjetas del flujo anterior pueden necesitar guardarse de nuevo para que Stripe las muestre con consentimiento.
+- Para pagar, el cliente inicia sesión con el correo de la factura. Puede guardar una tarjeta en un paso separado y luego seleccionarla para pagar. También puede pagar sin guardarla. Los campos de tarjeta se alojan en Stripe.
 - Si tienes facturas pendientes de la versión anterior, concilia en Stripe los pagos ya iniciados antes de activar el flujo nuevo.
 - Las facturas se numeran por cuenta. Las nuevas vencen una hora después de emitirse. Las facturas anteriores sin fecha registrada tienen una hora desde la migración.
 - La clave pública de Stripe, la clave secreta y el secreto del webhook deben corresponder al mismo entorno. Si un intento existente pertenece al otro modo, consulta su estado allí antes de pedir otro pago.
