@@ -3,12 +3,10 @@ import { contactHref } from '@/lib/site'
 import { Terrain } from './Terrain'
 import Buy from './Buy'
 import Recover from './Recover'
-import { account } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 const ORDER = ['Mapas de minijuegos', 'Lobbies', 'Minimapas', 'Apoyo']
 const rank = (c: string) => (ORDER.includes(c) ? ORDER.indexOf(c) : 99)
 export default async function Home() {
-  const acc = await account()
   const items = await sql`select * from products order by id`
   const groups: Record<string, any[]> = {}
   for (const p of items) (groups[p.category || 'Otros'] ||= []).push(p)
@@ -34,7 +32,7 @@ export default async function Home() {
                   <div className="th"><Terrain seed={p.id} /></div>
                   <div className="row"><h3>{p.name}</h3><span>{p.cents ? `$${(p.cents / 100).toFixed(2)}` : 'Tú eliges'}</span></div>
                   <p className="mut">{p.descr}</p>
-                  <details><summary>{p.cents ? 'Comprar' : 'Apoyar'}</summary><Buy productId={p.id} variable={p.cents === 0} loggedIn={!!acc} /></details>
+                  <details><summary>{p.cents ? 'Comprar' : 'Apoyar'}</summary><Buy productId={p.id} variable={p.cents === 0} /></details>
                 </article>
               ))}
             </div>

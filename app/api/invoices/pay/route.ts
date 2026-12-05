@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { stripe, valid } from '@/lib/stripe'
-import { invoice, sql } from '@/lib/db'
-import { account, canUse, custOf } from '@/lib/auth'
+import { invoice } from '@/lib/db'
 import { limited, ipOf } from '@/lib/ratelimit'
 export async function POST(r: Request) {
   const { id, t, pm } = await r.json().catch(() => ({}))
@@ -10,16 +9,12 @@ export async function POST(r: Request) {
   if (!inv || inv.status !== 'pending') return NextResponse.json({ error: 'Esta factura ya no admite pago' }, { status: 409 })
   if ((await limited(`pay:inv:${id}`, 6, 3600)) || (await limited(`pay:ip:${ipOf(r)}`, 20, 3600)))
     return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
-  const a = await account()
-  if (!canUse(inv, a)) return NextResponse.json({ error: 'Inicia sesión para pagar esta factura' }, { status: 403 })
-  const cust = custOf(inv, a)
   try {
     const card = await stripe.paymentMethods.retrieve(pm)
-    if (!cust || card.customer !== cust) return NextResponse.json({ error: 'Tarjeta no válida' }, { status: 403 })
-    await sql`update invoices set customer = ${cust} where id = ${inv.id}`
+    if (card.customer !== inv.customer) return NextResponse.json({ error: 'Tarjeta no válida' }, { status: 403 })
     // off_session + confirm: cobra sin pantalla de 3D Secure. Si el banco la exige, falla.
     const pi = await stripe.paymentIntents.create(
-      { amount: inv.cents, currency: 'usd', customer: cust, payment_method: pm, off_session: true, confirm: true,
+      { amount: inv.cents, currency: 'usd', customer: inv.customer, payment_method: pm, off_session: true, confirm: true,
         description: inv.title, metadata: { pasarela_invoice: String(id) } },
       { idempotencyKey: `inv-${id}-${pm}` })
     return NextResponse.json({ status: pi.status }) // el webhook marca la factura como pagada
