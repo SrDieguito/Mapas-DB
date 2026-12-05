@@ -21,7 +21,7 @@ export async function POST(r: Request) {
       const [inv] = pi.currency === 'usd'
         ? await tx`update invoices set status = 'paid'
                    where id = ${id} and status = 'pending' and cents = ${pi.amount_received}
-                     and customer = ${pi.customer}
+                     and customer is not distinct from ${pi.customer ?? null}
                    returning *`
         : []
       if (!inv) {

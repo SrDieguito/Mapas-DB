@@ -29,7 +29,7 @@ export default async function Page({ params, searchParams }: { params: { id: str
             <p className="mut">Esta factura pertenece a una cuenta. Inicia sesión para pagarla.</p>
             <a className="btn" href={`/cuenta?next=${encodeURIComponent(`/pay/${id}?t=${searchParams.t}`)}`}>Iniciar sesión</a>
           </>
-        : <PayForm id={id} t={searchParams.t} cards={cards} />}
+        : <PayForm id={id} t={searchParams.t} cards={cards} canSave={!!inv.account_id} />}
     </main>
   )
 }

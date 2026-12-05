@@ -16,7 +16,7 @@ export async function POST(r: Request) {
   const donation = p.cents === 0
   const cents = donation ? Math.round(Number(amount) * 100) : p.cents
   if (donation && !(cents >= 100 && cents <= 50000)) return NextResponse.json({ error: 'Elige un monto entre $1 y $500' }, { status: 400 })
-  if ((await limited(`co:ip:${ipOf(r)}`, 20, 3600)) || (await limited(`co:mail:${mail}`, 10, 3600)))
+  if ((await limited(`co:ip:${ipOf(r)}`, 100, 3600)) || (await limited(`co:mail:${mail}`, 30, 3600)))
     return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
   await sql`insert into users(email) values(${mail}) on conflict (email) do nothing`
   const [u] = await sql`select id from users where email = ${mail}`
