@@ -16,7 +16,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
       <body>
         <header className="top">
           <Link href="/" className="logo"><Mark />{SITE.name}</Link>
-          <nav><Link href="/#catalogo">Catálogo</Link>{contactHref && <a href={contactHref}>Contacto</a>}</nav>
+          <nav><Link href="/#catalogo">Catálogo</Link><Link href="/cuenta">Mi cuenta</Link>{contactHref && <a href={contactHref}>Contacto</a>}</nav>
         </header>
         {children}
         <footer className="foot">

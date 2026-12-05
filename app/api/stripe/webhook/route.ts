@@ -21,6 +21,7 @@ export async function POST(r: Request) {
       const [inv] = pi.currency === 'usd'
         ? await tx`update invoices set status = 'paid'
                    where id = ${id} and status = 'pending' and cents = ${pi.amount_received}
+                     and (stripe_payment_intent is null or stripe_payment_intent = ${pi.id})
                      and user_id in (select id from users where customer = ${pi.customer})
                    returning *`
         : []

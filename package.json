@@ -10,13 +10,15 @@
   "@stripe/react-stripe-js": "^2.9.0",
   "@stripe/stripe-js": "^4.10.0",
   "next": "^14.2.15",
+  "nodemailer": "^10.6.3",
+  "postgres": "^3.4.5",
   "react": "^18.3.1",
   "react-dom": "^18.3.1",
-  "stripe": "^17.4.0",
-  "postgres": "^3.4.5"
+  "stripe": "^17.4.0"
  },
  "devDependencies": {
   "@types/node": "^20",
+  "@types/nodemailer": "^8.0.2",
   "@types/react": "^18",
   "typescript": "^5"
  }

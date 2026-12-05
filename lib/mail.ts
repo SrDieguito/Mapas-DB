@@ -1,4 +1,5 @@
 import { sign } from './stripe'
+import nodemailer from 'nodemailer'
 
 const base = () => (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '')
 export const payLink = (id: number) => `${base()}/pay/${id}?t=${sign(id)}`
@@ -6,10 +7,37 @@ export const downloadLink = (id: number) => `${base()}/api/download?id=${id}&t=$
 const esc = (s: string) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const money = (c: number) => `$${(c / 100).toFixed(2)} USD`
 
-// Sin RESEND_API_KEY el correo se imprime en la consola (útil en local). Con la clave, se envía por Resend.
+function gmailCredentials() {
+  const user = process.env.GMAIL_SMTP_USER?.trim()
+  const pass = process.env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, '')
+  return user && pass ? { user, pass } : null
+}
+
+export const canSendMail = () => Boolean(gmailCredentials() || process.env.RESEND_API_KEY) ||
+  process.env.NODE_ENV !== 'production'
+
 export async function sendMail(to: string, subject: string, html: string, text: string) {
+  const auth = gmailCredentials()
+  if (auth) {
+    const smtp = nodemailer.createTransport({
+      host: 'smtp.gmail.com', port: 465, secure: true, auth,
+      connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000,
+    })
+    try {
+      const result = await smtp.sendMail({
+        from: { name: 'Voxel Maps', address: auth.user },
+        to: { name: '', address: to },
+        subject, html, text,
+      })
+      return result.accepted.length > 0
+    } catch {
+      console.error('Gmail SMTP: no se pudo enviar el correo')
+      return false
+    }
+  }
   const key = process.env.RESEND_API_KEY
-  if (!key) { console.log(`\n[correo simulado]\nPara: ${to}\nAsunto: ${subject}\n${text}\n`); return }
+  if (!key && process.env.NODE_ENV === 'production') return false
+  if (!key) { console.log(`\n[correo simulado]\nPara: ${to}\nAsunto: ${subject}\n${text}\n`); return true }
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -17,7 +45,11 @@ export async function sendMail(to: string, subject: string, html: string, text: 
       body: JSON.stringify({ from: process.env.MAIL_FROM || 'onboarding@resend.dev', to, subject, html, text }),
     })
     if (!r.ok) console.error('Resend error', r.status, await r.text())
-  } catch (e) { console.error('Resend: no se pudo enviar', e) }
+    return r.ok
+  } catch (e) {
+    console.error('Resend: no se pudo enviar', e)
+    return false
+  }
 }
 
 const shell = (title: string, body: string) =>

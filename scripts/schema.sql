@@ -15,3 +15,19 @@ alter table users enable row level security;
 alter table products enable row level security;
 alter table invoices enable row level security;
 alter table hits enable row level security;
+alter table invoices add column if not exists stripe_payment_intent text unique;
+
+create table if not exists account_links(
+  token_hash text primary key, email text not null, destination text not null, expires_at timestamptz not null);
+create table if not exists account_sessions(
+  token_hash text primary key, user_id integer not null references users(id) on delete cascade, expires_at timestamptz not null);
+create index if not exists account_links_expiry on account_links(expires_at);
+create index if not exists account_sessions_expiry on account_sessions(expires_at);
+alter table account_links enable row level security;
+alter table account_sessions enable row level security;
+
+alter table users add column if not exists password_hash text;
+create table if not exists password_resets(
+  user_id integer primary key references users(id) on delete cascade,
+  code_hash text not null, expires_at timestamptz not null, attempts integer not null default 0);
+alter table password_resets enable row level security;
