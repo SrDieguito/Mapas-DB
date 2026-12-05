@@ -91,10 +91,11 @@ export async function POST(request: Request) {
       const [active] = await sql`
         select id from invoices where id = ${id} and status = 'pending' and expires_at > clock_timestamp()`
       if (!active) return unavailable()
-      const confirmed = await stripe.paymentIntents.confirm(intent.id, {
-        ...(method ? { payment_method: method } : { confirmation_token: token }),
-        use_stripe_sdk: true,
-      }, token && !method ? { idempotencyKey: `confirm-${intent.id}-${token}` } : {})
+      const confirmed = method
+        ? await stripe.paymentIntents.confirm(intent.id, { payment_method: method, use_stripe_sdk: true })
+        : await stripe.paymentIntents.confirm(intent.id, {
+          confirmation_token: token, use_stripe_sdk: true,
+        }, { idempotencyKey: `confirm-${intent.id}-${token}` })
       if (confirmed.status === 'requires_action') return NextResponse.json({ actionSecret: confirmed.client_secret })
       if (confirmed.status === 'succeeded' || confirmed.status === 'processing') return NextResponse.json({ pending: true })
       return NextResponse.json({ error: 'Stripe no pudo confirmar el pago. Revisa tu tarjeta e inténtalo de nuevo.' }, { status: 402 })
