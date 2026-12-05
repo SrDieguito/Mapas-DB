@@ -16,23 +16,15 @@ export async function POST(r: Request) {
   if (donation && !(cents >= 100 && cents <= 50000)) return NextResponse.json({ error: 'Elige un monto entre $1 y $500' }, { status: 400 })
   if ((await limited(`co:ip:${ipOf(r)}`, 20, 3600)) || (await limited(`co:mail:${mail}`, 10, 3600)))
     return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
-  const { inv, isNew } = await sql.begin(async tx => {
-    await tx`insert into users(email) values(${mail}) on conflict (email) do nothing`
-    const [u] = await tx`select id from users where email = ${mail} for update`
-    if (!donation) {
-      const [existing] = await tx`
-        select id from invoices where user_id = ${u.id} and product_id = ${p.id}
-        and status = 'pending' and expires_at > now() order by id desc limit 1`
-      if (existing) return { inv: existing, isNew: false }
-    }
-    const [inv] = await tx`
-      insert into invoices(user_id, cents, kind, title, product_id, account_number)
-      values (${u.id}, ${cents}, ${donation ? 'donation' : 'product'}, ${donation ? 'Apoyo al proyecto' : p.name},
-              ${donation ? null : p.id},
-              (select coalesce(max(account_number), 0) + 1 from invoices where user_id = ${u.id}))
-      returning id, account_number, title, cents`
-    return { inv, isNew: true }
-  })
-  if (isNew) await invoiceMail(mail, inv as { id: number; account_number: number; title: string; cents: number })
+  await sql`insert into users(email) values(${mail}) on conflict (email) do nothing`
+  const [u] = await sql`select id from users where email = ${mail}`
+  // Si ya hay una factura pendiente de este producto para este correo, se reutiliza (evita llenar la base de facturas).
+  let [inv] = donation ? [] : await sql`select id from invoices where user_id = ${u.id} and product_id = ${p.id} and status = 'pending' order by id desc limit 1`
+  let isNew = false
+  if (!inv) {
+    ;[inv] = await sql`insert into invoices(user_id, cents, kind, title, product_id) values(${u.id}, ${cents}, ${donation ? 'donation' : 'product'}, ${donation ? 'Apoyo al proyecto' : p.name}, ${donation ? null : p.id}) returning id`
+    isNew = true
+  }
+  if (isNew) await invoiceMail(mail, { id: inv.id, title: donation ? 'Apoyo al proyecto' : p.name, cents })
   return NextResponse.json({ url: `/pay/${inv.id}?t=${sign(inv.id)}` })
 }

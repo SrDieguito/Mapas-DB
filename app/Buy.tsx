@@ -1,21 +1,11 @@
 'use client'
 import { useState } from 'react'
-export default function Buy({ productId, variable = false, accountEmail }: {
-  productId: number; variable?: boolean; accountEmail?: string
-}) {
-  const [email, setEmail] = useState(accountEmail || ''), [amount, setAmount] = useState('5'), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+export default function Buy({ productId, variable = false }: { productId: number; variable?: boolean }) {
+  const [email, setEmail] = useState(''), [amount, setAmount] = useState('5'), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   async function go() {
-    setBusy(true)
-    setErr('')
-    try {
-      const r = await fetch('/api/checkout', { method: 'POST', body: JSON.stringify({ productId, email, amount }) }).then(r => r.json())
-      if (r.url) location.href = r.url
-      else setErr(r.error || 'No pudimos crear la factura.')
-    } catch {
-      setErr('No pudimos conectar con el servicio de compra. Intenta de nuevo.')
-    } finally {
-      setBusy(false)
-    }
+    setBusy(true); setErr('')
+    const r = await fetch('/api/checkout', { method: 'POST', body: JSON.stringify({ productId, email, amount }) }).then(r => r.json())
+    r.url ? (location.href = r.url) : (setErr(r.error), setBusy(false))
   }
   return (
     <div className="buy">

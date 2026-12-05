@@ -12,9 +12,7 @@ export async function POST(r: Request) {
     return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
   const [u] = await sql`select id from users where email = ${mail}`
   if (!u) return ok
-  const invs = await sql`
-    select id, account_number, title, cents, status, product_id from invoices where user_id = ${u.id}
-    and (status = 'paid' or (status = 'pending' and expires_at > now())) order by id desc limit 10`
+  const invs = await sql`select id, title, cents, status from invoices where user_id = ${u.id} order by id desc limit 10`
   if (invs.length) await linksMail(mail, invs as any)
   return ok
 }

@@ -13,8 +13,6 @@ export const sql: postgres.Sql = (g.__sql ??= postgres(url, {
 export const invoice = async (id: unknown) => {
   const n = Number(id)
   if (!Number.isInteger(n) || n <= 0 || n > 2147483647) return null
-  const [row] = await sql`
-    select i.*, u.email, u.customer, i.expires_at <= now() and i.status = 'pending' as expired
-    from invoices i join users u on u.id = i.user_id where i.id = ${n}`
+  const [row] = await sql`select i.*, u.email, u.customer from invoices i join users u on u.id = i.user_id where i.id = ${n}`
   return (row as any) || null
 }

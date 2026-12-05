@@ -19,10 +19,9 @@ export async function POST(r: Request) {
       // Un solo UPDATE atómico: solo pasa si la factura sigue pendiente (idempotente) y el pago coincide
       // en cliente, importe y moneda con la factura.
       const [inv] = pi.currency === 'usd'
-        ? await tx`update invoices set status = 'paid', paid_at = now()
+        ? await tx`update invoices set status = 'paid'
                    where id = ${id} and status = 'pending' and cents = ${pi.amount_received}
-                     and (stripe_payment_intent = ${pi.id} or (stripe_payment_intent is null
-                     and user_id in (select id from users where customer = ${pi.customer})))
+                     and user_id in (select id from users where customer = ${pi.customer})
                    returning *`
         : []
       if (!inv) {
