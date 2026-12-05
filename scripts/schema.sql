@@ -31,3 +31,17 @@ create table if not exists password_resets(
   user_id integer primary key references users(id) on delete cascade,
   code_hash text not null, expires_at timestamptz not null, attempts integer not null default 0);
 alter table password_resets enable row level security;
+
+alter table invoices add column if not exists account_number integer;
+alter table invoices add column if not exists created_at timestamptz;
+alter table invoices alter column created_at set default now();
+alter table invoices add column if not exists expires_at timestamptz not null default (now() + interval '1 hour');
+alter table invoices add column if not exists paid_at timestamptz;
+
+with numbered as (
+  select id, row_number() over (partition by user_id order by id) as number from invoices
+)
+update invoices i set account_number = n.number from numbered n
+where i.id = n.id and i.account_number is null;
+
+create unique index if not exists invoices_account_number on invoices(user_id, account_number);

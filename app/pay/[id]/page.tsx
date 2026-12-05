@@ -13,14 +13,19 @@ export default async function Page({ params, searchParams }: { params: { id: str
     return <main><h1>Factura no disponible</h1><Link href="/cuenta">Ir a mi cuenta</Link></main>
   return (
     <main>
-      <h1>Factura #{inv.id}</h1>
+      <h1>Factura #{inv.account_number}</h1>
       <p className="mut">{inv.title}</p>
-      <div className="box total"><span>Total a pagar</span><span>${(inv.cents / 100).toFixed(2)} USD</span></div>
+      <div className="box total"><span>{inv.status === 'paid' ? 'Total pagado' : 'Total a pagar'}</span><span>${(inv.cents / 100).toFixed(2)} USD</span></div>
       {inv.status === 'paid'
         ? <>
             <p className="good">Pago recibido.</p>
             {inv.product_id && <a className="dl" href={`/api/download?id=${id}&t=${sign(id)}`}>Descargar archivo</a>}
           </>
+        : inv.expired
+          ? <div className="box">
+              <p>Esta factura venció. Vuelve al catálogo para generar otra.</p>
+              <Link className="btn" href="/#catalogo">Volver al catálogo</Link>
+            </div>
         : user?.id === inv.user_id
           ? <PayForm id={id} email={user.email} />
           : <div className="box">

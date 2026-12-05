@@ -35,9 +35,11 @@ Gmail envía verificaciones de cuenta, códigos de recuperación, facturas y enl
 - En **Olvidé mi contraseña**, el cliente recibe un código de seis dígitos válido durante diez minutos y hasta cinco intentos de verificación. El cambio de contraseña cierra las sesiones anteriores.
 - Para pagar, el cliente inicia sesión con el correo de la factura. Stripe recoge los datos de facturación y ofrece guardar y administrar tarjetas durante el pago. Las tarjetas del flujo anterior pueden necesitar guardarse de nuevo para que Stripe las muestre con consentimiento.
 - Si tienes facturas pendientes de la versión anterior, concilia en Stripe los pagos ya iniciados antes de activar el flujo nuevo.
+- Las facturas se numeran por cuenta. Las nuevas vencen una hora después de emitirse. Las facturas anteriores sin fecha registrada tienen una hora desde la migración.
+- La clave pública de Stripe, la clave secreta y el secreto del webhook deben corresponder al mismo entorno. Si un intento existente pertenece al otro modo, consulta su estado allí antes de pedir otro pago.
 
 ## Protección
 - Límites por IP, correo y factura en compra, preparación del pago y reenvío (tabla `hits`).
-- El webhook solo procesa pagos con `metadata.pasarela_invoice` y que coincidan en cliente, importe y moneda con la factura. Los demás pagos de la cuenta se ignoran.
+- El webhook comprueba la factura, el importe, la moneda y el identificador de pago. Para facturas anteriores sin identificador guardado, comprueba el cliente de Stripe.
 - Tablas con RLS activado: la API pública de Supabase no puede leerlas. Solo la app, por conexión directa.
 - Las descargas son una URL firmada que caduca en 60 segundos, y solo con la factura pagada.

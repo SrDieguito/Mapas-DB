@@ -4,7 +4,7 @@ import { createHmac, randomInt } from 'node:crypto'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { sql } from '@/lib/db'
-import { canSendMail, sendMail } from '@/lib/mail'
+import { canSendMail, recoveryMail, registrationMail } from '@/lib/mail'
 import { checkPassword, hashPassword, validPassword } from '@/lib/password'
 import { limited } from '@/lib/ratelimit'
 import { endSession, newToken, startSession, tokenHash } from '@/lib/session'
@@ -58,8 +58,7 @@ export async function requestRegistration(form: FormData) {
   const url = new URL('/cuenta', process.env.BASE_URL || 'http://localhost:3000')
   url.searchParams.set('modo', 'activar')
   url.searchParams.set('token', token)
-  const sent = await sendMail(email, 'Confirma tu correo', `<p><a href="${url.href.replaceAll('&', '&amp;')}">Crear contraseña</a>. El enlace caduca en 15 minutos.</p>`,
-    `Crear contraseña: ${url.href}\nEl enlace caduca en 15 minutos.`)
+  const sent = await registrationMail(email, url.href)
   if (!sent) await sql`delete from account_links where token_hash = ${hash}`
   go('registro', 'enviado', next)
 }
@@ -108,8 +107,7 @@ export async function requestReset(form: FormData) {
       where password_resets.expires_at <= now() + interval '9 minutes'
       returning user_id`
     if (reset) {
-      const text = `Tu código para restablecer la contraseña es ${code}. Caduca en 10 minutos.`
-      const sent = await sendMail(email, 'Código para restablecer tu contraseña', `<p>${text}</p>`, text)
+      const sent = await recoveryMail(email, code)
       if (!sent) await sql`delete from password_resets where user_id = ${user.id} and code_hash = ${hash}`
     }
   }

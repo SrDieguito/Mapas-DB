@@ -70,19 +70,42 @@ export default async function Account({ searchParams }: {
   }
 
   const invoices = await sql`
-    select id, title, cents, status from invoices where user_id = ${user.id} order by id desc`
+    select id, account_number, title, cents, status, paid_at, created_at,
+      expires_at <= now() and status = 'pending' as expired
+    from invoices where user_id = ${user.id} order by account_number desc`
+  const purchases = invoices.filter(inv => inv.status === 'paid')
+  const unpaid = invoices.filter(inv => inv.status !== 'paid')
+  const date = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'America/Guayaquil' })
   return (
-    <main><h1>Mi cuenta</h1>
-      <p>{user.email}</p>
-      <form action={logout}><button className="sec">Cerrar sesión</button></form>
-      <h2>Mis facturas</h2>
-      {invoices.length === 0 && <p>Aún no tienes facturas.</p>}
-      {invoices.map(inv => (
-        <div className="box" key={inv.id}>
-          <Link href={`/pay/${inv.id}`}>{inv.title || `Factura #${inv.id}`}</Link>
-          <p>${'$'}{(inv.cents / 100).toFixed(2)} USD · {inv.status === 'paid' ? 'Pagada' : 'Pendiente'}</p>
-        </div>
-      ))}
+    <main className="account-dashboard"><h1>Mi cuenta</h1>
+      <div className="profile box">
+        <span className="avatar" aria-hidden="true">{user.email[0].toUpperCase()}</span>
+        <div><small>Correo de la cuenta</small><p>{user.email}</p></div>
+        <form action={logout}><button className="sec">Cerrar sesión</button></form>
+      </div>
+      <section aria-labelledby="history">
+        <h2 id="history">Historial de compras</h2>
+        {!purchases.length && <p className="mut">Tus compras pagadas aparecerán aquí.</p>}
+        {purchases.map(inv => (
+          <Link className="invoice-row" href={`/pay/${inv.id}`} key={inv.id}>
+            <span><strong>{inv.title || 'Factura'}</strong><small>Factura #{inv.account_number}
+              {inv.paid_at && ` · ${date.format(inv.paid_at)}`}</small></span>
+            <span><strong>${'$'}{(inv.cents / 100).toFixed(2)} USD</strong><small className="good">Pagada</small></span>
+          </Link>
+        ))}
+      </section>
+      <section aria-labelledby="invoices">
+        <h2 id="invoices">Facturas pendientes y vencidas</h2>
+        {!unpaid.length && <p className="mut">No tienes facturas pendientes.</p>}
+        {unpaid.map(inv => (
+          <Link className="invoice-row" href={`/pay/${inv.id}`} key={inv.id}>
+            <span><strong>{inv.title || 'Factura'}</strong><small>Factura #{inv.account_number}
+              {inv.created_at && ` · ${date.format(inv.created_at)}`}</small></span>
+            <span><strong>${'$'}{(inv.cents / 100).toFixed(2)} USD</strong><small className={inv.expired ? 'err' : 'pending'}>
+              {inv.expired ? 'Vencida' : 'Pendiente'}</small></span>
+          </Link>
+        ))}
+      </section>
     </main>
   )
 }
