@@ -10,11 +10,23 @@ function Form({ id, t, cards }: { id: number; t: string; cards: C[] }) {
   const stripe = useStripe(), els = useElements()
   const [sel, setSel] = useState(cards[0]?.id || ''), [add, setAdd] = useState(!cards.length)
   const [msg, setMsg] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const done = () => { setMsg('Pago enviado. Confirmando…'); setTimeout(() => location.reload(), 2500) }
   async function pay() {
     setBusy(true); setErr('')
-    const r = await post('/api/invoices/pay', { id, t, pm: sel })
-    r.error ? (setErr(r.error), setBusy(false)) : done()
+    try {
+      const r = await post('/api/invoices/pay', { id, t, pm: sel })
+      if (r.status === 'paid') {
+        location.reload()
+        return
+      }
+      if (r.status === 'processing') {
+        setMsg('Stripe está procesando tu pago.')
+        return
+      }
+      setErr(r.error || 'No se pudo confirmar el pago.')
+      setBusy(false)
+    } catch {
+      setMsg('No pudimos consultar el resultado del pago.')
+    }
   }
   async function saveCard() {
     if (!stripe || !els) return
@@ -36,10 +48,15 @@ function Form({ id, t, cards }: { id: number; t: string; cards: C[] }) {
         {add && <div style={{ padding: '12px 0' }}><CardElement options={{ style: { base: { color: '#e8eef5', fontSize: '16px' } } }} /></div>}
       </div>
       {err && <p className="err" role="alert">{err}</p>}
-      {msg && <p className="good" role="status">{msg}</p>}
-      {add ? <button disabled={busy} onClick={saveCard}>Guardar tarjeta</button>
-           : <button disabled={busy || !sel} onClick={pay}>Enviar pago</button>}
-      {!!cards.length && <button className="sec" onClick={() => setAdd(!add)}>{add ? 'Usar una tarjeta guardada' : 'Añadir otra tarjeta'}</button>}
+      {msg && <>
+        <p role="status">{msg}</p>
+        <button onClick={() => location.reload()}>Consultar estado</button>
+      </>}
+      {!msg && <>
+        {add ? <button disabled={busy} onClick={saveCard}>Guardar tarjeta</button>
+             : <button disabled={busy || !sel} onClick={pay}>{busy ? 'Enviando pago…' : 'Enviar pago'}</button>}
+        {!!cards.length && <button className="sec" disabled={busy} onClick={() => setAdd(!add)}>{add ? 'Usar una tarjeta guardada' : 'Añadir otra tarjeta'}</button>}
+      </>}
     </>
   )
 }
