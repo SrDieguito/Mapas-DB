@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server'
 import { stripe, valid } from '@/lib/stripe'
 import { invoice } from '@/lib/db'
-import { limited, ipOf } from '@/lib/ratelimit'
 export async function POST(r: Request) {
   const { id, t, pm } = await r.json().catch(() => ({}))
   if (!valid(id, t)) return NextResponse.json({ error: 'Enlace no válido' }, { status: 403 })
   const inv = await invoice(id)
   if (!inv || inv.status !== 'pending') return NextResponse.json({ error: 'Esta factura ya no admite pago' }, { status: 409 })
-  if ((await limited(`pay:inv:${id}`, 6, 3600)) || (await limited(`pay:ip:${ipOf(r)}`, 20, 3600)))
-    return NextResponse.json({ error: 'Demasiados intentos. Prueba más tarde.' }, { status: 429 })
   try {
     const card = await stripe.paymentMethods.retrieve(pm)
     if (card.customer !== inv.customer) return NextResponse.json({ error: 'Tarjeta no válida' }, { status: 403 })
