@@ -32,15 +32,10 @@ group by user_id, product_id
 having count(*) > 1;
 ```
 
-Si todas las facturas y clientes históricos pertenecían a la misma cuenta, configura esa cuenta con el sufijo `1` y ejecuta estas consultas después del esquema. Si los datos pertenecen a varias cuentas, verifica la cuenta de origen de cada registro antes de asignarla.
+Si todas las facturas y clientes históricos pertenecían a la misma cuenta, configura esa cuenta con el sufijo `1` y ejecuta el script después del esquema. Si los datos pertenecen a varias cuentas, verifica la cuenta de origen de cada registro antes de asignarla.
 
-```sql
-begin;
-insert into customers(user_id, account, customer)
-select id, '1', customer from users where customer is not null and customer <> ''
-on conflict (user_id, account) do nothing;
-update invoices set account = '1' where account is null;
-commit;
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrate-customers.sql
 ```
 
 Los clientes pueden recuperar los enlaces antiguos desde la portada. Los enlaces nuevos duran 30 días.

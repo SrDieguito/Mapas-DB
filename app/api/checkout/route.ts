@@ -22,19 +22,24 @@ export async function POST(r: Request) {
   await sql`insert into users(email) values(${mail}) on conflict (email) do nothing`
   const [u] = await sql<{ id: number }[]>`select id from users where email = ${mail}`
   const title = donation ? 'Apoyo al proyecto' : p.name
+  const conflict = donation ? sql`` : sql`on conflict (user_id, product_id) where status = 'pending' do nothing`
   const [inv] = await sql<{ id: number; account: string }[]>`
     insert into invoices(user_id, cents, kind, title, product_id, account)
     values(${u.id}, ${cents}, ${donation ? 'donation' : 'product'}, ${title}, ${donation ? null : p.id}, ${ACCOUNT})
-    on conflict (user_id, product_id) where status = 'pending' do nothing
+    ${conflict}
     returning id, account`
   if (inv) {
     await invoiceMail(mail, { ...inv, title, cents })
     return NextResponse.json({ url: payPath(inv.account, inv.id) })
   }
+  if (donation)
+    return NextResponse.json({ error: 'No pudimos crear la factura de la donación.' }, { status: 500 })
 
   const [pending] = await sql<{ id: number; account: string | null }[]>`
     select id, account from invoices where user_id = ${u.id} and product_id = ${pid} and status = 'pending'`
-  if (pending?.account !== ACCOUNT)
+  if (!pending)
+    return NextResponse.json({ error: 'No encontramos la factura pendiente. Intenta de nuevo.' }, { status: 500 })
+  if (pending.account !== ACCOUNT)
     return NextResponse.json({ error: 'No pudimos recuperar la factura. Intenta de nuevo.' }, { status: 409 })
   return NextResponse.json({ url: payPath(pending.account, pending.id) })
 }

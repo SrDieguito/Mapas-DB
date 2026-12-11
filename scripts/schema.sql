@@ -18,6 +18,7 @@ create index if not exists invoices_product_id_idx on invoices(product_id);
 create index if not exists invoices_account_idx on invoices(account);
 create index if not exists invoices_status_idx on invoices(status);
 create index if not exists users_customer_idx on users(customer);
+create index if not exists customers_customer_idx on customers(customer);
 create unique index if not exists invoices_pending_uniq on invoices(user_id, product_id) where status = 'pending';
 
 alter table users enable row level security;
