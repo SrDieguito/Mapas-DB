@@ -13,16 +13,14 @@ export async function POST(r: Request) {
   const inv = await invoice(id, a)
   if (!inv || inv.status !== 'pending') return NextResponse.json({ error: 'Esta factura ya no admite pago' }, { status: 409 })
   const stripe = stripeFor(a)
-  const customer = await sql.begin(async tx => {
-    await tx`select id from users where id = ${inv.user_id} for no key update`
-    const existing = await customerOf(inv.user_id, a, tx)
-    if (existing) return existing
+  let customer = await customerOf(inv.user_id, a)
+  if (!customer) {
     const created = await stripe.customers.create({ email: inv.email }, { idempotencyKey: `customer-${a}-${inv.user_id}` })
-    await tx`insert into customers(user_id, account, customer) values(${inv.user_id}, ${a}, ${created.id})
+    await sql`insert into customers(user_id, account, customer) values(${inv.user_id}, ${a}, ${created.id})
       on conflict (user_id, account) do nothing`
-    return customerOf(inv.user_id, a, tx)
-  })
-  if (!customer) throw new Error('No se pudo guardar el cliente de Stripe')
+    customer = await customerOf(inv.user_id, a)
+    if (!customer) throw new Error('No se encontró el cliente de Stripe después de guardarlo')
+  }
   const si = await stripe.setupIntents.create({ customer: customer.customer, usage: 'off_session', payment_method_types: ['card'] })
   return NextResponse.json({ secret: si.client_secret })
 }
