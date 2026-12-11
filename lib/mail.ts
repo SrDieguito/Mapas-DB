@@ -2,7 +2,6 @@ import { sign } from './stripe'
 
 const base = () => (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '')
 export const payPath = (acc: string, id: number, t = sign(acc, id)) => `/pay/${id}?a=${acc}&t=${t}`
-export const paymentUrl = (acc: string, id: number, t: string) => base() + payPath(acc, id, t)
 export const payLink = (acc: string, id: number) => base() + payPath(acc, id)
 export const downloadPath = (acc: string, id: number, t = sign(acc, id)) => `/api/download?id=${id}&a=${acc}&t=${t}`
 export const downloadLink = (acc: string, id: number) => base() + downloadPath(acc, id)

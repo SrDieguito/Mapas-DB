@@ -20,13 +20,6 @@ function Form({ id, a, t, cards }: Props) {
         location.reload()
         return
       }
-      if (r.status === 'requires_action') {
-        const { error, paymentIntent } = await stripe.confirmCardPayment(r.client_secret, {}, { handleActions: true })
-        if (error) setErr(error.message || 'No se pudo verificar la tarjeta.')
-        else if (paymentIntent?.status === 'succeeded') location.reload()
-        else setMsg('Stripe está procesando tu pago.')
-        return
-      }
       if (r.status === 'processing') {
         setMsg('Stripe está procesando tu pago.')
         return

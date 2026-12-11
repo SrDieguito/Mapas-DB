@@ -2,11 +2,13 @@ import Stripe from 'stripe'
 import { NextResponse } from 'next/server'
 import { stripeFor, valid } from '@/lib/stripe'
 import { customerOf, invoice } from '@/lib/db'
-import { paymentUrl } from '@/lib/mail'
 import { confirmPayment } from '@/lib/confirm-payment'
 import { rateLimit } from '@/lib/ratelimit'
 
 export const runtime = 'nodejs'
+const authenticationRequired = () => NextResponse.json({
+  error: 'Tu banco exige verificación para esta tarjeta. Prueba con otra.',
+}, { status: 402 })
 
 export async function POST(r: Request) {
   const blocked = rateLimit(r, 'invoices/pay', 15)
@@ -32,18 +34,14 @@ export async function POST(r: Request) {
   try {
     payment = await stripe.paymentIntents.create({
       amount: inv.cents, currency: 'usd', customer: customer.customer, payment_method: pm,
-      payment_method_types: ['card'], confirm: true, use_stripe_sdk: true,
-      return_url: paymentUrl(a, id, t),
+      payment_method_types: ['card'], confirm: true, off_session: true,
       description: inv.title ?? undefined, metadata: { pasarela_invoice: String(id), account: a },
     }, { idempotencyKey: `inv-${id}-${pm}` })
   } catch (error) {
     if (error instanceof Stripe.errors.StripeError) {
-      const intent = error.payment_intent
-      if (intent?.status === 'requires_action' && intent.client_secret) {
-        return NextResponse.json({ status: 'requires_action', client_secret: intent.client_secret })
-      }
-      if (error.code === 'authentication_required' || error.decline_code === 'authentication_required') {
-        return NextResponse.json({ error: 'Tu banco exige verificación para esta tarjeta. Prueba con otra.' }, { status: 402 })
+      if (error.payment_intent?.status === 'requires_action'
+          || error.code === 'authentication_required' || error.decline_code === 'authentication_required') {
+        return authenticationRequired()
       }
       if (error.code === 'card_declined') {
         return NextResponse.json({ error: 'Tu banco rechazó esta tarjeta.', decline_code: error.decline_code }, { status: 402 })
@@ -56,9 +54,7 @@ export async function POST(r: Request) {
     }
     return NextResponse.json({ error: 'No se pudo completar el pago' }, { status: 402 })
   }
-  if (payment.status === 'requires_action' && payment.client_secret) {
-    return NextResponse.json({ status: 'requires_action', client_secret: payment.client_secret })
-  }
+  if (payment.status === 'requires_action') return authenticationRequired()
   if (payment.status === 'succeeded') {
     return NextResponse.json({ status: await confirmPayment(payment, a) ? 'paid' : 'processing' })
   }
