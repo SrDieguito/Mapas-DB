@@ -1,27 +1,40 @@
 import { NextResponse } from 'next/server'
+import { ACCOUNT } from '@/lib/accounts'
 import { sql } from '@/lib/db'
-import { sign } from '@/lib/stripe'
-import { invoiceMail } from '@/lib/mail'
+import { payPath, invoiceMail } from '@/lib/mail'
+import { rateLimit } from '@/lib/ratelimit'
+
+export const runtime = 'nodejs'
+
 export async function POST(r: Request) {
-  const { productId, email, amount } = await r.json().catch(() => ({}))
+  const blocked = rateLimit(r, 'checkout', 10)
+  if (blocked) return blocked
+  const { productId, email, amount } = (await r.json().catch(() => null)) ?? {}
   const mail = String(email || '').trim().toLowerCase()
   const pid = Number(productId)
   if (mail.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail) || !Number.isInteger(pid) || pid <= 0 || pid > 2147483647)
     return NextResponse.json({ error: 'Revisa el correo' }, { status: 400 })
-  const [p] = await sql`select * from products where id = ${pid}`
+  const [p] = await sql<{ id: number; name: string; cents: number }[]>`select id, name, cents from products where id = ${pid}`
   if (!p) return NextResponse.json({ error: 'Revisa el correo' }, { status: 400 })
   const donation = p.cents === 0
   const cents = donation ? Math.round(Number(amount) * 100) : p.cents
   if (donation && !(cents >= 100 && cents <= 50000)) return NextResponse.json({ error: 'Elige un monto entre $1 y $500' }, { status: 400 })
   await sql`insert into users(email) values(${mail}) on conflict (email) do nothing`
-  const [u] = await sql`select id from users where email = ${mail}`
-  // Si ya hay una factura pendiente de este producto para este correo, se reutiliza (evita llenar la base de facturas).
-  let [inv] = donation ? [] : await sql`select id from invoices where user_id = ${u.id} and product_id = ${p.id} and status = 'pending' order by id desc limit 1`
-  let isNew = false
-  if (!inv) {
-    ;[inv] = await sql`insert into invoices(user_id, cents, kind, title, product_id) values(${u.id}, ${cents}, ${donation ? 'donation' : 'product'}, ${donation ? 'Apoyo al proyecto' : p.name}, ${donation ? null : p.id}) returning id`
-    isNew = true
+  const [u] = await sql<{ id: number }[]>`select id from users where email = ${mail}`
+  const title = donation ? 'Apoyo al proyecto' : p.name
+  const [inv] = await sql<{ id: number; account: string }[]>`
+    insert into invoices(user_id, cents, kind, title, product_id, account)
+    values(${u.id}, ${cents}, ${donation ? 'donation' : 'product'}, ${title}, ${donation ? null : p.id}, ${ACCOUNT})
+    on conflict (user_id, product_id) where status = 'pending' do nothing
+    returning id, account`
+  if (inv) {
+    await invoiceMail(mail, { ...inv, title, cents })
+    return NextResponse.json({ url: payPath(inv.account, inv.id) })
   }
-  if (isNew) await invoiceMail(mail, { id: inv.id, title: donation ? 'Apoyo al proyecto' : p.name, cents })
-  return NextResponse.json({ url: `/pay/${inv.id}?t=${sign(inv.id)}` })
+
+  const [pending] = await sql<{ id: number; account: string | null }[]>`
+    select id, account from invoices where user_id = ${u.id} and product_id = ${pid} and status = 'pending'`
+  if (pending?.account !== ACCOUNT)
+    return NextResponse.json({ error: 'No pudimos recuperar la factura. Intenta de nuevo.' }, { status: 409 })
+  return NextResponse.json({ url: payPath(pending.account, pending.id) })
 }

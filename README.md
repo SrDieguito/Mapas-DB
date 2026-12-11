@@ -9,16 +9,41 @@
 1. `npm install` y copia `.env.example` a `.env.local` con tus claves **de prueba**.
 2. `node --env-file=.env.local scripts/seed.mjs` crea las tablas y los productos de ejemplo.
 3. Pon tus archivos en `files/` y súbelos con `node --env-file=.env.local scripts/upload.mjs` (crea el bucket privado).
-4. Webhook local (sin iniciar sesión): `.\stripe listen --api-key sk_test_XXXX --all-snapshot --forward-to localhost:3000/api/stripe/webhook` y pega el `whsec_...` en `.env.local`.
+4. Ejecuta `.\stripe listen --api-key sk_test_XXXX --all-snapshot --forward-to localhost:3000/api/stripe/webhook/1` y guarda el secreto en `STRIPE_WH_1`.
 5. `npm run dev` y abre http://localhost:3000.
-6. Tarjetas de prueba: `4242 4242 4242 4242` (paga sin 3D) y `4000 0027 6000 3184` (el banco exige verificación: el pago falla).
+6. Prueba con una tarjeta sin desafío y con una que solicite autenticación en el entorno de pruebas de Stripe.
 
 ## 3. Vercel
 1. Sube el proyecto a un repositorio **privado** de GitHub. El `.gitignore` ya excluye `.env*`, `node_modules` y tus archivos de venta.
 2. En Vercel: Add New > Project > importa el repositorio.
-3. En **Environment Variables** pon las mismas variables de `.env.example` y `BASE_URL` con tu URL de Vercel. **`NEXT_PUBLIC_STRIPE_PK` debe estar antes del primer despliegue**, porque se incrusta al compilar.
-4. Despliega. Cada `git push` actualiza el sitio.
-5. En Stripe (modo prueba): Desarrolladores > Webhooks > añadir endpoint `https://TU-URL/api/stripe/webhook` con el evento `payment_intent.succeeded`. Pon el `whsec_` que te da en `STRIPE_WEBHOOK_SECRET` en Vercel y haz Redeploy.
+3. En Stripe, registra `https://TU-URL/api/stripe/webhook/1` para el evento `payment_intent.succeeded`.
+4. En **Environment Variables** configura `BASE_URL`, `STRIPE_SK_1`, `STRIPE_PK_1` y el secreto del endpoint en `STRIPE_WH_1`. Mantén `MOTO_ENABLED=0` para cobros iniciados desde la tienda web.
+5. Aplica `scripts/schema.sql` y completa la migración de datos si la tienda ya tenía facturas. Luego despliega.
+
+## Migración de una tienda existente
+
+Antes de aplicar el esquema, concilia los pagos en curso y revisa si hay facturas pendientes duplicadas. El índice único exige que quede como máximo una pendiente por usuario y producto.
+
+```sql
+select user_id, product_id, array_agg(id order by id) as invoices
+from invoices
+where status = 'pending' and product_id is not null
+group by user_id, product_id
+having count(*) > 1;
+```
+
+Si todas las facturas y clientes históricos pertenecían a la misma cuenta, configura esa cuenta con el sufijo `1` y ejecuta estas consultas después del esquema. Si los datos pertenecen a varias cuentas, verifica la cuenta de origen de cada registro antes de asignarla.
+
+```sql
+begin;
+insert into customers(user_id, account, customer)
+select id, '1', customer from users where customer is not null and customer <> ''
+on conflict (user_id, account) do nothing;
+update invoices set account = '1' where account is null;
+commit;
+```
+
+Los clientes pueden recuperar los enlaces antiguos desde la portada. Los enlaces nuevos duran 30 días.
 
 ## Correo
 - Sin `RESEND_API_KEY`, los correos se **imprimen en la consola**.

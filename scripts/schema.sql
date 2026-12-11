@@ -7,8 +7,20 @@ alter table products add column if not exists category text;
 create table if not exists invoices(
   id serial primary key, user_id integer not null references users(id), cents integer not null,
   kind text not null default 'invoice', status text not null default 'pending', title text, product_id integer);
--- Seguridad: Supabase expone estas tablas por su API pública. Con RLS activado y sin políticas, nadie entra por ahí.
--- La app se conecta directo a Postgres, y eso no se ve afectado.
+alter table invoices add column if not exists account text;
+
+create table if not exists customers(
+  id serial primary key, user_id integer not null references users(id) on delete cascade,
+  account text not null, customer text not null, unique(user_id, account));
+
+create index if not exists invoices_user_id_idx on invoices(user_id);
+create index if not exists invoices_product_id_idx on invoices(product_id);
+create index if not exists invoices_account_idx on invoices(account);
+create index if not exists invoices_status_idx on invoices(status);
+create index if not exists users_customer_idx on users(customer);
+create unique index if not exists invoices_pending_uniq on invoices(user_id, product_id) where status = 'pending';
+
 alter table users enable row level security;
 alter table products enable row level security;
 alter table invoices enable row level security;
+alter table customers enable row level security;

@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises'
+import { open } from 'fs/promises'
 import path from 'path'
 
 const bucket = () => process.env.SUPABASE_BUCKET || 'files'
@@ -9,7 +9,8 @@ const authHeaders = (): Record<string, string> => {
   return k.startsWith('eyJ') ? { apikey: k, Authorization: `Bearer ${k}` } : { apikey: k }
 }
 
-export type Delivery = { redirect: string } | { body: Buffer } | null
+export type Delivery = { redirect: string } | { body: Buffer } | { tooLarge: true } | null
+const localLimit = 4 * 1024 * 1024
 
 // Devuelve cómo entregar el archivo: en la nube, una URL firmada que caduca en 60 s (sin límite de tamaño de Vercel);
 // en local (sin variables de Supabase), lee la carpeta files/.
@@ -27,5 +28,18 @@ export async function deliver(file: string): Promise<Delivery> {
     if (!token) return null
     return { redirect: `${base}/storage/v1/object/sign/${bucket()}/${encodeURIComponent(name)}?token=${token}&download=${encodeURIComponent(name)}` }
   }
-  try { return { body: await readFile(path.join(process.cwd(), 'files', name)) } } catch { return null }
+  try {
+    const handle = await open(path.join(process.cwd(), 'files', name), 'r')
+    try {
+      const stat = await handle.stat()
+      if (!stat.isFile()) return null
+      if (stat.size > localLimit) return { tooLarge: true }
+      const body = await handle.readFile()
+      return body.length > localLimit ? { tooLarge: true } : { body }
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return null
+  }
 }
