@@ -1,6 +1,5 @@
 import Stripe from 'stripe'
 import { NextResponse } from 'next/server'
-import { MOTO } from '@/lib/accounts'
 import { stripeFor, valid } from '@/lib/stripe'
 import { customerOf, invoice } from '@/lib/db'
 import { paymentUrl } from '@/lib/mail'
@@ -33,9 +32,8 @@ export async function POST(r: Request) {
   try {
     payment = await stripe.paymentIntents.create({
       amount: inv.cents, currency: 'usd', customer: customer.customer, payment_method: pm,
-      payment_method_types: ['card'], confirm: true, off_session: true,
-      return_url: paymentUrl(a, id, t), setup_future_usage: 'off_session',
-      payment_method_options: { card: { moto: MOTO } },
+      payment_method_types: ['card'], confirm: true, use_stripe_sdk: true,
+      return_url: paymentUrl(a, id, t),
       description: inv.title ?? undefined, metadata: { pasarela_invoice: String(id), account: a },
     }, { idempotencyKey: `inv-${id}-${pm}` })
   } catch (error) {
@@ -50,6 +48,11 @@ export async function POST(r: Request) {
       if (error.code === 'card_declined') {
         return NextResponse.json({ error: 'Tu banco rechazó esta tarjeta.', decline_code: error.decline_code }, { status: 402 })
       }
+      console.error('Stripe rechazó el intento de pago', {
+        invoiceId: id, type: error.type, code: error.code, param: error.param, requestId: error.requestId,
+      })
+    } else {
+      console.error('No se pudo iniciar el pago', { invoiceId: id })
     }
     return NextResponse.json({ error: 'No se pudo completar el pago' }, { status: 402 })
   }
